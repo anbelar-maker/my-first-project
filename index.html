@@ -59,7 +59,14 @@ function nextCountry(){
 function askCapital(){
  current=available[Math.floor(Math.random()*available.length)];
  $('question').textContent='¿Dónde está la capital de '+current[1]+'?';
- $('feedback').textContent='Toca cerca de '+current[2]+' en efunction countryClick(e){
+ $('feedback').textContent='Toca cerca de '+current[2]+' en el mapa.';
+ $('next').textContent='Siguiente ➜';updateStats();
+}
+function addLabel(c,latlng){
+ const icon=L.divIcon({className:'',html:'<span class="country-label">'+c[1]+'</span>',iconSize:null,iconAnchor:[0,0]});
+ L.marker(latlng,{icon,interactive:false,keyboard:false}).addTo(labelLayer);
+}
+function countryClick(e){
  if(mode!=='country'||!current)return;
  const f=e.target.feature,c=available.find(x=>matches(x,f));
  if(!c){$('feedback').textContent='Toca un país del mapa para responder.';return}
@@ -77,9 +84,6 @@ function askCapital(){
    $('feedback').textContent='Esta vez no. '+target[1]+' queda en rojo. Pasamos al siguiente país.';
  }
  updateStats();nextCountry();
-}ntalo otra vez.';updateStats();return}
- completed.add(c[0]);streak++;e.target.setStyle({fillColor:'#83c99a',color:'#39734b',weight:1.5});addLabel(c,e.latlng);
- $('feedback').textContent='🎉 ¡Correcto! '+c[1]+' ya está colocado y su nombre se queda en el mapa.';updateStats();nextCountry();
 }
 function capitalClick(e){
  if(mode!=='capital'||!current)return;
