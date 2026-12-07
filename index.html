@@ -38,38 +38,46 @@ const data=[
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const aliases={'bosnia and herz.':'Bosnia and Herzegovina','macedonia':'North Macedonia','czech republic':'Czechia','russian federation':'Russia','the netherlands':'Netherlands','turkiye':'Turkey'};
 const canon=s=>aliases[norm(s)]||s;
-let map,layer,available=[],mode='country',current=null,score=0,errors=0,streak=0,queue=[],completed=new Set(),labelLayer;
+let map,layer,available=[],mode='country',current=null,score=0,errors=0,streak=0,queue=[],completed=new Set(),missed=new Set(),attempted=new Set(),labelLayer;
 function nameOf(f){let p=f.properties||{};return p.ADMIN||p.name||p.NAME||p.admin||''}
 function matches(c,f){return norm(c[0])===norm(nameOf(f))||norm(c[0])===norm(canon(nameOf(f)))}
 function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
-function baseStyle(f){let c=available.find(x=>matches(x,f));return {color:'#607887',weight:1.1,fillColor:c&&completed.has(c[0])?'#83c99a':'#f7f3e8',fillOpacity:1}}
+function baseStyle(f){let c=available.find(x=>matches(x,f));return {color:'#607887',weight:1.1,fillColor:c&&completed.has(c[0])?'#83c99a':c&&missed.has(c[0])?'#e78282':'#f7f3e8',fillOpacity:1}}
 function updateStats(){
  $('score').textContent=mode==='country'?completed.size:score;
- $('counter').textContent=mode==='country'?completed.size+' de '+available.length+' países completados':'Aciertos: '+score+' · Errores: '+errors;
+ $('counter').textContent=mode==='country'?attempted.size+' de '+available.length+' países respondidos':'Aciertos: '+score+' · Errores: '+errors;
  $('streak').textContent='⭐ Racha: '+streak;
- $('bar').style.width=(mode==='country'?(completed.size/Math.max(1,available.length))*100:((score+errors)%10)*10)+'%';
- $('results').textContent=mode==='country'?'Cada país correcto se queda marcado en el mapa. ¡Sigue hasta completar Europa!':'Practica las capitales tocando su ubicación aproximada.';
+ $('bar').style.width=(mode==='country'?(attempted.size/Math.max(1,available.length))*100:((score+errors)%10)*10)+'%';
+ $('results').textContent=mode==='country'?'Verde: acertado · Rojo: no acertado. Al final verás tu porcentaje.':'Practica las capitales tocando su ubicación aproximada.';
 }
 function nextCountry(){
- const remaining=available.filter(c=>!completed.has(c[0]));
- if(!remaining.length){current=null;$('question').textContent='🎉 ¡Has completado Europa!';$('feedback').textContent='¡Enhorabuena! Todos los países están colocados y sus nombres se quedan en el mapa.';$('next').textContent='Volver a empezar';updateStats();return}
+ const remaining=available.filter(c=>!attempted.has(c[0]));
+ if(!remaining.length){current=null;const pct=Math.round((completed.size/Math.max(1,available.length))*100);$('question').textContent='🎉 ¡Has terminado el mapa!';$('feedback').textContent='Resultado final: '+completed.size+' aciertos de '+available.length+' países. Porcentaje de acierto: '+pct+'%.';$('next').textContent='Volver a empezar';$('results').textContent='PORCENTAJE DE ACIERTO: '+pct+'% · '+completed.size+' correctos · '+missed.size+' no acertados.';updateStats();return}
  current=remaining[Math.floor(Math.random()*remaining.length)];
- $('question').textContent='Localiza: '+current[1];$('feedback').textContent='Toca ese país en el mapa. Si aciertas, su nombre se quedará colocado.';$('next').textContent='Siguiente ➜';updateStats();
+ $('question').textContent='Localiza: '+current[1];$('feedback').textContent='Toca ese país. Si aciertas quedará verde; si fallas, rojo, y pasaremos al siguiente.';$('next').textContent='Siguiente ➜';updateStats();
 }
 function askCapital(){
  current=available[Math.floor(Math.random()*available.length)];
  $('question').textContent='¿Dónde está la capital de '+current[1]+'?';
- $('feedback').textContent='Toca cerca de '+current[2]+' en el mapa.';$('next').textContent='Siguiente ➜';updateStats();
-}
-function addLabel(c,latlng){
- const icon=L.divIcon({className:'',html:'<span class="country-label">'+c[1]+'</span>',iconSize:null,iconAnchor:[0,0]});
- L.marker(latlng,{icon,interactive:false,keyboard:false}).addTo(labelLayer);
-}
-function countryClick(e){
+ $('feedback').textContent='Toca cerca de '+current[2]+' en efunction countryClick(e){
  if(mode!=='country'||!current)return;
  const f=e.target.feature,c=available.find(x=>matches(x,f));
- if(!c){$('feedback').textContent='Ese lugar no corresponde a un país de esta actividad. Prueba otra vez.';return}
- if(c[0]!==current[0]){errors++;streak=0;$('feedback').textContent='Casi. Has tocado '+c[1]+'. Busca '+current[1]+' e inténtalo otra vez.';updateStats();return}
+ if(!c){$('feedback').textContent='Toca un país del mapa para responder.';return}
+ const target=current;
+ attempted.add(target[0]);
+ if(c[0]===target[0]){
+   completed.add(target[0]);streak++;
+   layer.eachLayer(l=>{if(matches(target,l.feature))l.setStyle({fillColor:'#83c99a',color:'#39734b',weight:1.5})});
+   addLabel(target,[target[3],target[4]]);
+   $('feedback').textContent='🎉 ¡Correcto! '+target[1]+' queda en verde.';
+ }else{
+   missed.add(target[0]);errors++;streak=0;
+   layer.eachLayer(l=>{if(matches(target,l.feature))l.setStyle({fillColor:'#e78282',color:'#a83232',weight:1.5})});
+   addLabel(target,[target[3],target[4]]);
+   $('feedback').textContent='Esta vez no. '+target[1]+' queda en rojo. Pasamos al siguiente país.';
+ }
+ updateStats();nextCountry();
+}ntalo otra vez.';updateStats();return}
  completed.add(c[0]);streak++;e.target.setStyle({fillColor:'#83c99a',color:'#39734b',weight:1.5});addLabel(c,e.latlng);
  $('feedback').textContent='🎉 ¡Correcto! '+c[1]+' ya está colocado y su nombre se queda en el mapa.';updateStats();nextCountry();
 }
@@ -83,16 +91,16 @@ function capitalClick(e){
  if(d<Math.max(65,150/map.getZoom()))askCapital();
 }
 function setMode(m){
- mode=m;score=errors=streak=0;current=null;
+ mode=m;score=errors=streak=0;current=null;if(m==='country'){completed.clear();missed.clear();attempted.clear();if(labelLayer)labelLayer.clearLayers();if(layer)layer.setStyle(baseStyle);}
  $('countries').classList.toggle('active',m==='country');$('capitals').classList.toggle('active',m==='capital');
  $('mode').textContent=m==='country'?'COMPLETA EL MAPA':'RETO DE CAPITALES';
  $('scoreLabel').textContent=m==='country'?'PAÍSES COLOCADOS':'ACIERTOS';
  if(m==='country')nextCountry();else askCapital();
 }
 $('countries').onclick=()=>setMode('country');$('capitals').onclick=()=>setMode('capital');
-$('next').onclick=()=>{if(mode==='country'){if(completed.size===available.length){completed.clear();labelLayer.clearLayers();layer.setStyle(baseStyle);nextCountry()}else $('feedback').textContent='Intenta localizar el país que aparece en la pregunta.';}else askCapital();};
+$('next').onclick=()=>{if(mode==='country'){if(attempted.size===available.length){completed.clear();missed.clear();attempted.clear();labelLayer.clearLayers();layer.setStyle(baseStyle);nextCountry()}else $('feedback').textContent='Intenta localizar el país que aparece en la pregunta.';}else askCapital();};
 $('hint').onclick=()=>{if(!current)return;$('feedback').textContent=mode==='country'?'Pista: la capital de '+current[1]+' es '+current[2]+'.':'Pista: la capital que buscas es '+current[2]+'.';};
-$('reset').onclick=()=>{completed.clear();labelLayer.clearLayers();layer.setStyle(baseStyle);score=errors=streak=0;setMode(mode);};
+$('reset').onclick=()=>{completed.clear();missed.clear();attempted.clear();labelLayer.clearLayers();layer.setStyle(baseStyle);score=errors=streak=0;setMode(mode);};
 function start(){
  if(!window.L){$('feedback').textContent='No se ha podido cargar el mapa. Comprueba la conexión.';return}
  map=L.map('map',{scrollWheelZoom:true}).setView([53,15],4);map.setMaxBounds([[30,-28],[74,48]]);
