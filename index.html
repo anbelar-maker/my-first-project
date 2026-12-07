@@ -2,31 +2,33 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eaf3f8">
 <title>Mi reto de Europa</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f5f7fa;color:#17212b;max-width:900px;margin:auto}
-h1{font-size:1.45rem;margin:4px 0 12px}.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;padding:14px;background:#f4f7fa;color:#17212b;max-width:1100px;margin:auto}
+h1{font-size:1.4rem;margin:3px 0 10px}.row{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}
 button{border:1px solid #aebbc5;background:white;border-radius:10px;padding:10px 14px;font-weight:650;font-size:15px;cursor:pointer}
 button.active{background:#dcecff;border-color:#4384c5}
-#map{height:min(65vh,600px);min-height:380px;background:#dcecf2;border-radius:12px;border:1px solid #b8cbd5}
-.panel{background:white;border:1px solid #d5dfe6;border-radius:12px;padding:12px;margin:10px 0}
-#question{font-size:1.25rem;font-weight:750}#feedback{min-height:48px;background:#edf2f6;border-radius:9px;padding:11px;margin:10px 0}
-.muted{color:#586875;font-size:13px}.stats{display:flex;justify-content:space-between;gap:12px}
-#progress{height:6px;background:#dce3e9;border-radius:10px;overflow:hidden}#bar{height:100%;width:0;background:#3984c6}
-@media(max-width:500px){body{padding:10px}#map{height:58vh;min-height:350px}}
+#map{height:min(67vh,680px);min-height:390px;background:#dcecf2;border-radius:12px;border:1px solid #b8cbd5}
+.panel{background:white;border:1px solid #d5dfe6;border-radius:12px;padding:12px;margin:9px 0}
+#question{font-size:1.3rem;font-weight:750}.muted{color:#586875;font-size:13px}
+.stats{display:flex;justify-content:space-between;gap:12px;align-items:center}
+#progress{height:8px;background:#dce3e9;border-radius:10px;overflow:hidden;margin:7px 0}#bar{height:100%;width:0;background:#3984c6;transition:width .2s}
+.country-label{font-size:12px;font-weight:800;color:#173c2a;background:#fffde8;border:1px solid #5b966d;border-radius:5px;padding:2px 5px;white-space:nowrap;box-shadow:0 1px 3px #0003}
+@media(max-width:600px){body{padding:9px}#map{height:60vh;min-height:350px}.country-label{font-size:10px;padding:1px 3px}}
 </style></head>
 <body>
 <h1>🌍 Mi reto de Europa</h1>
-<div class="row"><button id="countries" class="active">🗺️ Países</button><button id="capitals">📍 Capitales</button></div>
-<div class="panel stats"><div><div class="muted" id="mode">RETO DE PAÍSES</div><div id="question">Cargando fronteras…</div></div><div style="text-align:right"><div class="muted">PUNTOS</div><strong id="score" style="font-size:25px">0</strong></div></div>
-<div class="stats muted"><span id="counter">Pregunta 1</span><span id="streak">⭐ Racha: 0</span></div><div id="progress"><div id="bar"></div></div>
+<div class="row"><button id="countries" class="active">🗺️ Completar países</button><button id="capitals">📍 Practicar capitales</button></div>
+<div class="panel stats"><div><div class="muted" id="mode">COMPLETA EL MAPA</div><div id="question">Cargando fronteras…</div></div><div style="text-align:right"><div class="muted" id="scoreLabel">PAÍSES COLOCADOS</div><strong id="score" style="font-size:25px">0</strong></div></div>
+<div class="stats muted"><span id="counter">0 de 0 países completados</span><span id="streak">⭐ Racha: 0</span></div>
+<div id="progress"><div id="bar"></div></div>
 <div id="map"></div>
-<div class="muted" style="text-align:center;margin-top:6px">Mapa mudo: no aparecen nombres sobre los países. Amplía con dos dedos o con los controles +/−.</div>
-<div id="feedback">Cargando el mapa. Necesitas conexión a internet.</div>
-<div class="row"><button id="hint">💡 Pista</button><button id="next" class="active">Siguiente ➜</button><button id="reset">↻ Reiniciar</button></div>
-<div class="panel muted" id="results">Aciertos: 0 · Errores: 0</div>
-<p class="muted">Mapa de fronteras geográficas Natural Earth. En capitales, toca cerca de la ubicación de la ciudad. Los nombres solo aparecen en la pregunta y al corregir.</p>
+<div class="muted" style="text-align:center;margin-top:6px">Cuando aciertes, el país quedará coloreado y su nombre permanecerá escrito en el mapa. Amplía con dos dedos para los países pequeños.</div>
+<div id="feedback" class="panel">Cargando el mapa. Necesitas conexión a internet.</div>
+<div class="row"><button id="hint">💡 Pista</button><button id="next" class="active">Siguiente ➜</button><button id="reset">↻ Empezar de nuevo</button></div>
+<div class="panel muted" id="results">¡Vamos a completar Europa!</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -36,17 +38,73 @@ const data=[
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const aliases={'bosnia and herz.':'Bosnia and Herzegovina','macedonia':'North Macedonia','czech republic':'Czechia','russian federation':'Russia','the netherlands':'Netherlands','turkiye':'Turkey'};
 const canon=s=>aliases[norm(s)]||s;
-let map,layer,features=[],mode='country',current=null,score=0,errors=0,streak=0,done=false,queue=[],available=[];
+let map,layer,available=[],mode='country',current=null,score=0,errors=0,streak=0,queue=[],completed=new Set(),labelLayer;
 function nameOf(f){let p=f.properties||{};return p.ADMIN||p.name||p.NAME||p.admin||''}
 function matches(c,f){return norm(c[0])===norm(nameOf(f))||norm(c[0])===norm(canon(nameOf(f)))}
 function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
-function style(){return {color:'#607887',weight:1.15,fillColor:'#f7f3e8',fillOpacity:1}}
-function stats(){$('score').textContent=score;$('streak').textContent='⭐ Racha: '+streak;$('results').textContent='Aciertos: '+score+' · Errores: '+errors}
-function ask(){if(!queue.length)queue=shuffle(available);current=queue.pop();done=false;layer&&layer.setStyle(style);$('question').textContent=mode==='country'?'Localiza: '+current[1]:'Localiza la capital: '+current[2];$('mode').textContent=mode==='country'?'RETO DE PAÍSES':'RETO DE CAPITALES';$('counter').textContent='Pregunta '+(score+errors+1);$('bar').style.width=((score+errors)%10*10)+'%';$('feedback').textContent='Toca en el mapa para responder.';$('next').textContent='Siguiente ➜'}
-function answer(ok,answer){done=true;if(ok){score++;streak++}else{errors++;streak=0}stats();$('feedback').textContent=ok?'🎉 ¡Correcto! '+answer+'.':'❌ ¡No es ahí! La respuesta correcta era '+answer+'.';$('next').textContent='Continuar ➜'}
-function countryClick(e){if(done||mode!=='country')return;let f=e.target.feature,c=available.find(x=>matches(x,f));if(!c){$('feedback').textContent='Ese país no está en esta ronda. Prueba otra vez.';return}layer.eachLayer(l=>{if(l.feature===f)l.setStyle({fillColor:c===current?'#75bd89':'#e18a80'});if(c!==current&&matches(current,l.feature))l.setStyle({fillColor:'#75bd89'})});answer(c===current,current[1])}
-function capitalClick(e){if(done||mode!=='capital')return;let p=e.latlng,r=Math.PI/180,dy=(current[3]-p.lat)*r,dx=(current[4]-p.lng)*r,h=Math.sin(dy/2)**2+Math.cos(p.lat*r)*Math.cos(current[3]*r)*Math.sin(dx/2)**2,d=6371*2*Math.asin(Math.sqrt(h)),ok=d<Math.max(65,150/map.getZoom());answer(ok,current[2]);if(!ok)L.circleMarker([current[3],current[4]],{radius:6,color:'#237a43',fillColor:'#64bb7c',fillOpacity:1}).addTo(map)}
-function setMode(m){mode=m;score=errors=streak=0;queue=shuffle(available);$('countries').classList.toggle('active',m==='country');$('capitals').classList.toggle('active',m==='capital');stats();ask()}
-$('countries').onclick=()=>setMode('country');$('capitals').onclick=()=>setMode('capital');$('next').onclick=()=>done?ask():$('feedback').textContent='Primero intenta responder.';$('hint').onclick=()=>current&&($('feedback').textContent=mode==='country'?'Pista: su capital es '+current[2]+'.':'Pista: está en '+current[1]+'.');$('reset').onclick=()=>setMode(mode);
-function start(){if(!window.L){$('feedback').textContent='No se ha podido cargar Leaflet. Comprueba la conexión.';return}map=L.map('map',{scrollWheelZoom:true}).setView([53,15],4);map.setMaxBounds([[30,-28],[74,48]]);map.on('click',capitalClick);fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson').then(r=>{if(!r.ok)throw Error();return r.json()}).then(json=>{features=json.features.filter(f=>{let a=f.geometry.coordinates.flat(3),xs=[],ys=[];for(let i=0;i<a.length;i+=2){xs.push(a[i]);ys.push(a[i+1])}return Math.max(...xs)>-27&&Math.min(...xs)<48&&Math.max(...ys)>33&&Math.min(...ys)<73});available=data.filter(c=>features.some(f=>matches(c,f)));layer=L.geoJSON(features,{style,onEachFeature:(f,l)=>l.on('click',countryClick)}).addTo(map);map.fitBounds([[34,-27],[72,46]]);if(!available.length)throw Error('No se pudieron emparejar los países');$('feedback').textContent='¡Mapa listo! Ya puedes jugar.';setMode('country');setTimeout(()=>map.invalidateSize(),250)}).catch(()=>$('feedback').textContent='No se pudieron cargar las fronteras. Comprueba la conexión y vuelve a abrir este archivo.')};start();
+function baseStyle(f){let c=available.find(x=>matches(x,f));return {color:'#607887',weight:1.1,fillColor:c&&completed.has(c[0])?'#83c99a':'#f7f3e8',fillOpacity:1}}
+function updateStats(){
+ $('score').textContent=mode==='country'?completed.size:score;
+ $('counter').textContent=mode==='country'?completed.size+' de '+available.length+' países completados':'Aciertos: '+score+' · Errores: '+errors;
+ $('streak').textContent='⭐ Racha: '+streak;
+ $('bar').style.width=(mode==='country'?(completed.size/Math.max(1,available.length))*100:((score+errors)%10)*10)+'%';
+ $('results').textContent=mode==='country'?'Cada país correcto se queda marcado en el mapa. ¡Sigue hasta completar Europa!':'Practica las capitales tocando su ubicación aproximada.';
+}
+function nextCountry(){
+ const remaining=available.filter(c=>!completed.has(c[0]));
+ if(!remaining.length){current=null;$('question').textContent='🎉 ¡Has completado Europa!';$('feedback').textContent='¡Enhorabuena! Todos los países están colocados y sus nombres se quedan en el mapa.';$('next').textContent='Volver a empezar';updateStats();return}
+ current=remaining[Math.floor(Math.random()*remaining.length)];
+ $('question').textContent='Localiza: '+current[1];$('feedback').textContent='Toca ese país en el mapa. Si aciertas, su nombre se quedará colocado.';$('next').textContent='Siguiente ➜';updateStats();
+}
+function askCapital(){
+ current=available[Math.floor(Math.random()*available.length)];
+ $('question').textContent='¿Dónde está la capital de '+current[1]+'?';
+ $('feedback').textContent='Toca cerca de '+current[2]+' en el mapa.';$('next').textContent='Siguiente ➜';updateStats();
+}
+function addLabel(c,latlng){
+ const icon=L.divIcon({className:'',html:'<span class="country-label">'+c[1]+'</span>',iconSize:null,iconAnchor:[0,0]});
+ L.marker(latlng,{icon,interactive:false,keyboard:false}).addTo(labelLayer);
+}
+function countryClick(e){
+ if(mode!=='country'||!current)return;
+ const f=e.target.feature,c=available.find(x=>matches(x,f));
+ if(!c){$('feedback').textContent='Ese lugar no corresponde a un país de esta actividad. Prueba otra vez.';return}
+ if(c[0]!==current[0]){errors++;streak=0;$('feedback').textContent='Casi. Has tocado '+c[1]+'. Busca '+current[1]+' e inténtalo otra vez.';updateStats();return}
+ completed.add(c[0]);streak++;e.target.setStyle({fillColor:'#83c99a',color:'#39734b',weight:1.5});addLabel(c,e.latlng);
+ $('feedback').textContent='🎉 ¡Correcto! '+c[1]+' ya está colocado y su nombre se queda en el mapa.';updateStats();nextCountry();
+}
+function capitalClick(e){
+ if(mode!=='capital'||!current)return;
+ const p=e.latlng,r=Math.PI/180,dy=(current[3]-p.lat)*r,dx=(current[4]-p.lng)*r;
+ const h=Math.sin(dy/2)**2+Math.cos(p.lat*r)*Math.cos(current[3]*r)*Math.sin(dx/2)**2,d=6371*2*Math.asin(Math.sqrt(h));
+ if(d<Math.max(65,150/map.getZoom())){score++;streak++;$('feedback').textContent='🎉 ¡Correcto! '+current[2]+' es la capital de '+current[1]+'.';}
+ else{errors++;streak=0;$('feedback').textContent='No es ahí. Busca '+current[2]+', capital de '+current[1]+'. Inténtalo otra vez.';}
+ updateStats();
+ if(d<Math.max(65,150/map.getZoom()))askCapital();
+}
+function setMode(m){
+ mode=m;score=errors=streak=0;current=null;
+ $('countries').classList.toggle('active',m==='country');$('capitals').classList.toggle('active',m==='capital');
+ $('mode').textContent=m==='country'?'COMPLETA EL MAPA':'RETO DE CAPITALES';
+ $('scoreLabel').textContent=m==='country'?'PAÍSES COLOCADOS':'ACIERTOS';
+ if(m==='country')nextCountry();else askCapital();
+}
+$('countries').onclick=()=>setMode('country');$('capitals').onclick=()=>setMode('capital');
+$('next').onclick=()=>{if(mode==='country'){if(completed.size===available.length){completed.clear();labelLayer.clearLayers();layer.setStyle(baseStyle);nextCountry()}else $('feedback').textContent='Intenta localizar el país que aparece en la pregunta.';}else askCapital();};
+$('hint').onclick=()=>{if(!current)return;$('feedback').textContent=mode==='country'?'Pista: la capital de '+current[1]+' es '+current[2]+'.':'Pista: la capital que buscas es '+current[2]+'.';};
+$('reset').onclick=()=>{completed.clear();labelLayer.clearLayers();layer.setStyle(baseStyle);score=errors=streak=0;setMode(mode);};
+function start(){
+ if(!window.L){$('feedback').textContent='No se ha podido cargar el mapa. Comprueba la conexión.';return}
+ map=L.map('map',{scrollWheelZoom:true}).setView([53,15],4);map.setMaxBounds([[30,-28],[74,48]]);
+ map.on('click',capitalClick);labelLayer=L.layerGroup().addTo(map);
+ fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson').then(r=>{if(!r.ok)throw Error();return r.json()}).then(json=>{
+ const features=json.features.filter(f=>{let a=f.geometry.coordinates.flat(3),xs=[],ys=[];for(let i=0;i<a.length;i+=2){xs.push(a[i]);ys.push(a[i+1])}return Math.max(...xs)>-27&&Math.min(...xs)<48&&Math.max(...ys)>33&&Math.min(...ys)<73});
+ available=data.filter(c=>features.some(f=>matches(c,f)));
+ layer=L.geoJSON(features,{style:baseStyle,onEachFeature:(f,l)=>l.on('click',countryClick)}).addTo(map);
+ map.fitBounds([[34,-27],[72,46]]);
+ if(!available.length)throw Error('No se pudieron emparejar los países');
+ $('feedback').textContent='¡Mapa listo! Empieza localizando los países.';setMode('country');setTimeout(()=>map.invalidateSize(),250);
+ }).catch(()=>$('feedback').textContent='No se pudieron cargar las fronteras. Comprueba la conexión y vuelve a abrir el juego.');
+}
+start();
 </script></body></html>
